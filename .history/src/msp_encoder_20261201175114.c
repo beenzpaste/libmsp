@@ -1,0 +1,50 @@
+/**
+ * @file    msp_encoder.c
+ * @brief   MSP (MultiWii Serial Protocol) frame encoder, v1 and v2.
+ *
+ * Builds MSP frames for the link ESP32-S3 (sender) -> STM32H743 flight
+ * controller (receiver). The library has no hardware code: you pass values
+ * in and get bytes out. You then send those bytes over UART yourself.
+ *
+ * Every encode function:
+ *   - writes the full frame into `out` (a buffer you own),
+ *   - returns the number of bytes written (>= 0) on success,
+ *   - returns a negative msp_err_t on failure.
+ *
+ * Byte order: all multi-byte payload fields are little-endian.
+ */
+
+#include <stddef.h>
+#include <stdint.h>
+#include <math.h>
+#include <ctype.h>
+#include <msp_encoder.h>
+
+#ifdef __cplusplus
+    extern "C" {
+#endif
+
+/* ------------------------------------------------------------------------ */
+/* Layer 1: checksums                                                       */
+/* ------------------------------------------------------------------------ */
+ 
+uint8_t msp_v1_checksum(uint8_t size, uint8_t cmd, const uint8_t *payload)
+{
+    uint8_t checksum = size ^ cmd;
+
+    for (uinti_t i = 1; i < size; i++){
+        checksum ^= payload[i];
+    }
+
+    return checksum;
+}
+
+
+/*poly 0xD5*/
+int msp_v2_encode(uint16_t cmd, uint8_t flag, const uint8_t *payload,
+    uint16_t payload_len, uint8_t *out, size_t out_cap)
+    {
+
+
+
+}
