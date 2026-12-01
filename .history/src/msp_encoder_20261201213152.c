@@ -44,6 +44,9 @@ uint8_t msp_v1_checksum(uint8_t size, uint8_t cmd, const uint8_t *payload)
 /* crc is the remainder so far, byte is the next byte */
 uint8_t msp_crc8_dvb_s2(uint8_t crc, uint8_t byte)
 {
-        crc ^= byte; /* crc */
-        return crc % 0xD5;
+        crc ^= byte; /* crc is bitwise added with */
+
+        /* crc modulo OR module-2 division 
+        is done using XOR */
+
 }

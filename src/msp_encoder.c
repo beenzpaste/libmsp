@@ -45,5 +45,49 @@ uint8_t msp_v1_checksum(uint8_t size, uint8_t cmd, const uint8_t *payload)
 uint8_t msp_crc8_dvb_s2(uint8_t crc, uint8_t byte)
 {
         crc ^= byte; /* crc bitwise added with byte */
-        return crc % 0xD5;
+
+        /* crc modulo OR module-2 division is done using XOR */
+        for (int i = 0; i < 8; i++) {         /* process "byte" bit by bit */
+        if (crc & 0x80) {                     /*  check if top bit is 1? */
+            crc = (uint8_t)((crc << 1) ^ 0xD5);
+        } else {                              /* top bit is 0 */
+            crc = (uint8_t)(crc << 1);
+        }
+        }
+        return crc;
+
 }
+
+/* ------------------------------------------------------------------------ */
+/* Layer 2: generic frame builders                                          */
+/* ------------------------------------------------------------------------ */
+
+/* building a general MSP v1 frame with direction '<' */
+int msp_v1_encode(uint8_t cmd, const uint8_t *payload, uint8_t payload_len,
+    uint8_t *out, size_t out_cap)
+{
+    
+    size_t frame_len = MSP_V1_OVERHEAD + payload_len;   /* 6 + payload */
+
+    /* check for errors */
+    if (out == NULL)                            return MSP_ERR_NULL_PTR;
+    if (payload == NULL && payload_len > 0)     return MSP_ERR_NULL_PTR;
+    if (out_cap < frame_len)                return MSP_ERR_BUFFER_TOO_SMALL;
+
+    out[0] = 0x24; /* Header - '$' */
+    out[1] = 0x4D; /* Header - 'M' */
+    out[2] = 0x3C; /* '<' direction */
+    out[3] = payload_len; 
+    out[4] = cmd; 
+    for (uint8_t i = 0; i < payload_len; i++){
+        out[5+i] = payload[i];
+    }
+    out[5+payload_len] = msp_v1_checksum(payload_len, cmd, payload);
+
+    return (int)frame_len;
+
+}
+
+/* ------------------------------------------------------------------------ */
+/* Layer 3: command-specific encoders                                       */
+/* ------------------------------------------------------------------------ */
