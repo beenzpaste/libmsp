@@ -27,7 +27,7 @@ uint8_t msp_v1_checksum(uint8_t size, uint8_t cmd, const uint8_t *payload)
 {
     uint8_t checksum = size ^ cmd;
 
-    for (uinti_8 i = 0; i < size; i++){
+    for (uint8_t i = 0; i < size; i++){
         checksum ^= payload[i];
     }
 
