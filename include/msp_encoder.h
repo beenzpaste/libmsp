@@ -7,7 +7,7 @@
  * in and get bytes out. You then send those bytes over UART yourself.
  *
  * Every encode function:
- *   - writes the full frame into `out` (a buffer you own),
+ *   - writes the full frame into `buffer` (a buffer you own),
  *   - returns the number of bytes written (>= 0) on success,
  *   - returns a negative msp_err_t on failure.
  *
@@ -98,8 +98,8 @@ typedef enum {
 
 typedef enum {
   MSP_OK = 0,
-  MSP_ERR_NULL_PTR = -1,         /* out (or a required input) was NULL */
-  MSP_ERR_BUFFER_TOO_SMALL = -2, /* out_cap < frame length            */
+  MSP_ERR_NULL_PTR = -1,         /* buffer (or a required input) was NULL */
+  MSP_ERR_BUFFER_TOO_SMALL = -2, /* buffer_cap < frame length            */
   MSP_ERR_PAYLOAD_TOO_BIG = -3,  /* payload exceeds version limit     */
   MSP_ERR_BAD_ARG = -4           /* e.g. channel count out of range   */
 } msp_err_t;
@@ -130,7 +130,7 @@ uint8_t msp_crc8_dvb_s2(uint8_t crc, uint8_t byte);
  *   -> 24 4D 3C 00 6C 6C   (returns 6)
  */
 int msp_v1_encode(uint8_t cmd, const uint8_t *payload, uint8_t payload_len,
-                  uint8_t *out, size_t out_cap);
+                  uint8_t *buffer, size_t buffer_cap);
 
 /**
  * Build an MSP v2 frame (direction '<'). `flag` is normally 0.
@@ -139,7 +139,7 @@ int msp_v1_encode(uint8_t cmd, const uint8_t *payload, uint8_t payload_len,
  *   -> 24 58 3C 00 6C 00 00 00 D8   (returns 9)
  */
 int msp_v2_encode(uint16_t cmd, uint8_t flag, const uint8_t *payload,
-                  uint16_t payload_len, uint8_t *out, size_t out_cap);
+                  uint16_t payload_len, uint8_t *buffer, size_t buffer_cap);
 
 /* ------------------------------------------------------------------------ */
 /* Layer 3: command-specific encoders                                       */

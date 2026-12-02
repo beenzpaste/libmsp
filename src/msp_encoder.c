@@ -7,7 +7,7 @@
  * in and get bytes out. You then send those bytes over UART yourself.
  *
  * Every encode function:
- *   - writes the full frame into `out` (a buffer you own),
+ *   - writes the full frame into `buffer` (a buffer you own),
  *   - returns the number of bytes written (>= 0) on success,
  *   - returns a negative msp_err_t on failure.
  *
@@ -60,25 +60,25 @@ uint8_t msp_crc8_dvb_s2(uint8_t crc, uint8_t byte)
 /* building a general MSP v1 frame with direction '<' */
 /* returns length of frame */
 int msp_v1_encode(uint8_t cmd, const uint8_t *payload, uint8_t payload_len,
-    uint8_t *out, size_t out_cap)
+    uint8_t *buffer, size_t buffer_cap)
 {
     
     size_t frame_len = MSP_V1_OVERHEAD + payload_len;   /* 6 + payload */
 
     /* check for errors */
-    if (out == NULL)                            return MSP_ERR_NULL_PTR;
+    if (buffer == NULL)                            return MSP_ERR_NULL_PTR;
     if (payload == NULL && payload_len > 0)     return MSP_ERR_NULL_PTR;
-    if (out_cap < frame_len)                return MSP_ERR_BUFFER_TOO_SMALL;
+    if (buffer_cap < frame_len)                return MSP_ERR_BUFFER_TOO_SMALL;
 
-    out[0] = 0x24; /* Header - '$' */
-    out[1] = 0x4D; /* Header - 'M' */
-    out[2] = 0x3C; /* '<' direction */
-    out[3] = payload_len; 
-    out[4] = cmd; 
+    buffer[0] = 0x24; /* Header - '$' */
+    buffer[1] = 0x4D; /* Header - 'M' */
+    buffer[2] = 0x3C; /* '<' direction */
+    buffer[3] = payload_len; 
+    buffer[4] = cmd; 
     for (uint8_t i = 0; i < payload_len; i++){
-        out[5+i] = payload[i];
+        buffer[5+i] = payload[i];
     }
-    out[5+payload_len] = msp_v1_checksum(payload_len, cmd, payload);
+    buffer[5+payload_len] = msp_v1_checksum(payload_len, cmd, payload);
 
     return (int)frame_len;
 
@@ -87,37 +87,37 @@ int msp_v1_encode(uint8_t cmd, const uint8_t *payload, uint8_t payload_len,
 /* building a general MSP v2 frame with direction '<' */
 /* returns length of frame */
 int msp_v2_encode(uint16_t cmd, uint8_t flag, const uint8_t *payload,
-    uint16_t payload_len, uint8_t *out, size_t out_cap)
+    uint16_t payload_len, uint8_t *buffer, size_t buffer_cap)
 {
 
     size_t frame_len = MSP_V2_OVERHEAD + payload_len;   /* 9 + payload */
 
     /* error checks */
-    if (out == NULL)                            return MSP_ERR_NULL_PTR;
+    if (buffer == NULL)                            return MSP_ERR_NULL_PTR;
     if (payload == NULL && payload_len > 0)     return MSP_ERR_NULL_PTR;
     if (payload_len > MSP_V2_MAX_PAYLOAD)       return MSP_ERR_PAYLOAD_TOO_BIG;
-    if (out_cap < frame_len)                return MSP_ERR_BUFFER_TOO_SMALL;
+    if (buffer_cap < frame_len)                return MSP_ERR_BUFFER_TOO_SMALL;
 
 
-    out[0] = MSP_PREAMBLE;
-    out[1] = MSP_V2_MARKER;
-    out[2] = MSP_DIR_TO_FC;
-    out[3] = flag;
-    out[4] = (uint8_t)(cmd & 0xFF);
-    out[5] = (uint8_t)(cmd >> 8);
-    out[6] = (uint8_t)(payload_len & 0xFF);
-    out[7] = (uint8_t)(payload_len >> 8);
+    buffer[0] = MSP_PREAMBLE;
+    buffer[1] = MSP_V2_MARKER;
+    buffer[2] = MSP_DIR_TO_FC;
+    buffer[3] = flag;
+    buffer[4] = (uint8_t)(cmd & 0xFF);
+    buffer[5] = (uint8_t)(cmd >> 8);
+    buffer[6] = (uint8_t)(payload_len & 0xFF);
+    buffer[7] = (uint8_t)(payload_len >> 8);
     for(uint16_t i = 0; i < payload_len; i++){
-        out[8+i] = payload[i];
+        buffer[8+i] = payload[i];
     }
 
     /* perform crc for error detection */
     uint8_t crc = 0;
     for(uint16_t i = 3; i < frame_len - 1; i++){
-        crc = msp_crc8_dvb_s2(crc, out[i]); /* loop from flag to payload */
+        crc = msp_crc8_dvb_s2(crc, buffer[i]); /* loop from flag to payload */
     }
     
-    out[8+payload_len] = crc;
+    buffer[8+payload_len] = crc;
 
     return (int)frame_len;
 
@@ -133,7 +133,6 @@ int msp_v2_encode(uint16_t cmd, uint8_t flag, const uint8_t *payload,
  */
 int msp_encode_request(msp_cmd_v1_t cmd, uint8_t *buffer, size_t buffer_cap)
 {
-    if (buffer == NULL)     return MSP_ERR_NULL_PTR;
 
     return msp_v1_encode(cmd, NULL, 0, 
         buffer, buffer_cap);
@@ -144,11 +143,10 @@ int msp_encode_request(msp_cmd_v1_t cmd, uint8_t *buffer, size_t buffer_cap)
 int msp_encode_set_raw_rc(const uint16_t *channels, uint8_t n_channels,
     uint8_t *buffer, size_t buffer_cap)
 {
-    if (buffer == NULL)     return MSP_ERR_NULL_PTR;
 
     /* check for channel size */
     if (channels == NULL || n_channels < 1 || n_channels > MSP_MAX_RC_CHANNELS)  
-        return 0;
+                            return MSP_ERR_BAD_ARG;
 
     uint8_t payload[2*MSP_MAX_RC_CHANNELS]; /* twice the size of max channel size */
     for (uint16_t i = 0; i < n_channels; i++){
