@@ -49,6 +49,7 @@ extern "C" {
 #ifndef MSP_V2_CRC_POLY
 #define MSP_V2_CRC_POLY 0xD5 
 #endif
+#define MSP_MAX_RC_CHANNELS    18u   /* Betaflight/INAV MAX_SUPPORTED_RC_CHANNEL_COUNT */
 
 
 /* Buffer size big enough for any frame this library can produce. */

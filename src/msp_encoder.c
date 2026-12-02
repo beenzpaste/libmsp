@@ -133,6 +133,28 @@ int msp_v2_encode(uint16_t cmd, uint8_t flag, const uint8_t *payload,
  */
 int msp_encode_request(msp_cmd_v1_t cmd, uint8_t *buffer, size_t buffer_cap)
 {
+    if (buffer == NULL)     return MSP_ERR_NULL_PTR;
+
     return msp_v1_encode(cmd, NULL, 0, 
         buffer, buffer_cap);
 }
+
+/* ID: 200; to FC; 1 field; 8 rc chan */
+/* payload placement repeated × channelCount (runtime count)*/
+int msp_encode_set_raw_rc(const uint16_t *channels, uint8_t n_channels,
+    uint8_t *buffer, size_t buffer_cap)
+{
+    if (buffer == NULL)     return MSP_ERR_NULL_PTR;
+
+    /* check for channel size */
+    if (channels == NULL || n_channels < 1 || n_channels > MSP_MAX_RC_CHANNELS)  
+        return 0;
+
+    uint8_t payload[2*MSP_MAX_RC_CHANNELS]; /* twice the size of max channel size */
+    for (uint16_t i = 0; i < n_channels; i++){
+        payload[2 * i] = (uint8_t)(channels[i] & 0xFF);
+        payload[2 * i+1] = (uint8_t)(channels[i] >> 8);
+    }
+    return msp_v1_encode(MSP_SET_RAW_RC, payload, 2*n_channels, buffer, buffer_cap);
+}
+                          
