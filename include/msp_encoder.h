@@ -85,13 +85,39 @@ typedef enum {
   MSP_ACC_CALIBRATION = 205,
   MSP_SET_MOTOR = 214,
   MSP_EEPROM_WRITE = 250
+
+  MSP_BUILD_INFO = 5,
+  MSP_NAME = 10,
+  MSP_RC_TUNING = 111,
+  MSP_BATTERY_STATE = 130,
+  MSP_STATUS_EX = 150,
+
+  MSP_SET_NAME = 11,
+  MSP_REBOOT = 68,
+  MSP_SET_ARMING_DISABLED = 99,
+  MSP_MAG_CALIBRATION = 206,
+  MSP_SELECT_SETTING = 210,
+  MSP_SET_ACC_TRIM = 239,
 } msp_cmd_v1_t;
 
 typedef enum {
   /* INAV sensor messages - verify payload layout against INAV source. */
   MSP2_SENSOR_RANGEFINDER = 0x1F01,
-  MSP2_SENSOR_OPTIC_FLOW = 0x1F02
+  // MSP2_SENSOR_OPTIC_FLOW = 0x1F02
 } msp_cmd_v2_t;
+
+typedef enum {
+  MSP_REBOOT_FIRMWARE = 0,
+  MSP_REBOOT_BOOTLOADER_ROM = 1,
+  MSP_REBOOT_MSC = 2,
+  MSP_REBOOT_MSC_UTC = 3,
+  MSP_REBOOT_BOOTLOADER_FLASH = 4
+} msp_reboot_mode_t;
+
+typedef enum {
+  MSP_V1 = 1,
+  MSP_V2 = 2
+} msp_version_t;
 
 /* ------------------------------------------------------------------------ */
 /* Error codes                                                              */
@@ -102,7 +128,7 @@ typedef enum {
   MSP_ERR_NULL_PTR = -1,         /* buffer (or a required input) was NULL */
   MSP_ERR_BUFFER_TOO_SMALL = -2, /* buffer_cap < frame length            */
   MSP_ERR_PAYLOAD_TOO_BIG = -3,  /* payload exceeds version limit     */
-  MSP_ERR_BAD_ARG = -4           /* e.g. channel count out of range   */
+  MSP_ERR_BAD_ARG = -4,           /* e.g. channel count out of range   */
 
   /* decoding (FC -> ESP32 replies) */
     MSP_ERR_BAD_FRAME       = -5,  /* not a '$M>' frame, or cut short   */
@@ -150,6 +176,13 @@ int msp_v1_encode(uint8_t cmd, const uint8_t *payload, uint8_t payload_len,
 int msp_v2_encode(uint16_t cmd, uint8_t flag, const uint8_t *payload,
                   uint16_t payload_len, uint8_t *buffer, size_t buffer_cap);
 
+ /**
+ * Pick v1 or v2 at runtime. v1 rejects cmd > 255 or payload > 255 bytes.
+ * Use this to send any command (with any payload) in either version.
+ */
+int msp_encode(msp_version_t ver, uint16_t cmd, const uint8_t *payload,
+               uint16_t payload_len, uint8_t *buffer, size_t buffer_cap);
+
 /* ------------------------------------------------------------------------ */
 /* Layer 3: command-specific encoders                                       */
 /* ------------------------------------------------------------------------ */
@@ -186,12 +219,57 @@ int msp_encode_set_motor(const uint16_t motors[8], uint8_t *buffer,
 int msp_encode_rangefinder(uint8_t quality, int32_t distance_mm, uint8_t *buffer,
                            size_t buffer_cap);
 
-/**
- * MSP2_SENSOR_OPTIC_FLOW: uint8 quality + int32 motion_x + int32 motion_y.
- */
-int msp_encode_optic_flow(uint8_t quality, int32_t motion_x, int32_t motion_y,
-                          uint8_t *buffer, size_t buffer_cap);
 
+/**************************************** */
+/*  INAV code below:  */ 
+/**************************************** */
+// int msp_encode_optic_flow(uint8_t quality, int32_t motion_x, int32_t motion_y,
+//                           uint8_t *buffer, size_t buffer_cap);
+
+/**
+ * MSP_SET_PID: U8 P, I, D for each of ROLL, PITCH, YAW, LEVEL, MAG (15 bytes),
+ * in that order: {rollP, rollI, rollD, pitchP, pitchI, pitchD, ...}.
+ * Tip: request MSP_PID first, change the values you want, send them back.
+ */
+int msp_encode_set_pid(const uint8_t pid[3 * MSP_PID_ITEM_COUNT],
+                       uint8_t *buffer, size_t buffer_cap);
+
+/**
+ * MSP_SET_ARMING_DISABLED: U8 disable_arming (1 = block arming, 0 = allow),
+ * U8 disable_runaway_takeoff (1 = turn off runaway-takeoff prevention).
+ */
+int msp_encode_set_arming_disabled(uint8_t disable_arming,
+                                   uint8_t disable_runaway_takeoff,
+                                   uint8_t *buffer, size_t buffer_cap);
+
+/**
+ * MSP_REBOOT: U8 reboot mode (MSP_REBOOT_FIRMWARE for a normal reboot).
+ */
+int msp_encode_reboot(msp_reboot_mode_t mode, uint8_t *buffer,
+                      size_t buffer_cap);
+
+/**
+ * MSP_SELECT_SETTING: U8 profile index (0..2). rate_profile = 1 selects a
+ * rate profile instead of a PID profile (sets bit 7).
+ */
+int msp_encode_select_setting(uint8_t index, uint8_t rate_profile,
+                              uint8_t *buffer, size_t buffer_cap);
+
+/**
+ * MSP_SET_ACC_TRIM: S16 pitch, S16 roll.
+ */
+int msp_encode_set_acc_trim(int16_t pitch, int16_t roll, uint8_t *buffer,
+                            size_t buffer_cap);
+
+/**
+ * MSP_SET_NAME: up to 16 ASCII chars, no terminator sent.
+ */
+int msp_encode_set_name(const char *name, uint8_t *buffer, size_t buffer_cap);
+
+/* No-payload actions */
+int msp_encode_acc_calibration(uint8_t *buffer, size_t buffer_cap);
+int msp_encode_mag_calibration(uint8_t *buffer, size_t buffer_cap);
+int msp_encode_eeprom_write(uint8_t *buffer, size_t buffer_cap);
 
                           
 #ifdef __cplusplus

@@ -123,6 +123,22 @@ int msp_v2_encode(uint16_t cmd, uint8_t flag, const uint8_t *payload,
 
 }
 
+/* pick v1 or v2 at runtime */
+int msp_encode(msp_version_t ver, uint16_t cmd, const uint8_t *payload,
+    uint16_t payload_len, uint8_t *buffer, size_t buffer_cap)
+{
+    if (ver == MSP_V1) {
+        if (cmd > 0xFF)                         return MSP_ERR_BAD_ARG;
+        if (payload_len > MSP_V1_MAX_PAYLOAD)   return MSP_ERR_PAYLOAD_TOO_BIG;
+        return msp_v1_encode((uint8_t)cmd, payload, (uint8_t)payload_len,
+            buffer, buffer_cap);
+    }
+    if (ver == MSP_V2) {
+        return msp_v2_encode(cmd, 0, payload, payload_len, buffer, buffer_cap);
+    }
+    return MSP_ERR_BAD_ARG;
+}
+
 
 /* ------------------------------------------------------------------------ */
 /* Layer 3: command-specific encoders                                       */
@@ -190,9 +206,115 @@ int msp_encode_rangefinder(uint8_t quality, int32_t distance_mm,
     return msp_v2_encode(MSP2_SENSOR_RANGEFINDER, 0, payload, 5, buffer, buffer_cap);
 }
 
-int msp_encode_optic_flow(uint8_t quality, int32_t motion_x, int32_t motion_y,
+/**************************************** */
+/*  INAV code below:  */ 
+/**************************************** */
+// int msp_encode_optic_flow(uint8_t quality, int32_t motion_x, int32_t motion_y,
+//     uint8_t *buffer, size_t buffer_cap)
+// {
+    
+// }
+                        
+// /* ID: 0x1F02; to FC; 3 fields; U8 quality + I32 motion_x + I32 motion_y */
+// int msp_encode_optic_flow(uint8_t quality, int32_t motion_x, int32_t motion_y,
+//     uint8_t *buffer, size_t buffer_cap)
+// {
+//     uint8_t payload[9];
+//     uint32_t x = (uint32_t)motion_x;      /* shift as unsigned: same bits, safe to shift */
+//     uint32_t y = (uint32_t)motion_y;
+
+//     payload[0] = quality;
+//     payload[1] = (uint8_t)(x & 0xFF);
+//     payload[2] = (uint8_t)(x >> 8);
+//     payload[3] = (uint8_t)(x >> 16);
+//     payload[4] = (uint8_t)(x >> 24);
+//     payload[5] = (uint8_t)(y & 0xFF);
+//     payload[6] = (uint8_t)(y >> 8);
+//     payload[7] = (uint8_t)(y >> 16);
+//     payload[8] = (uint8_t)(y >> 24);
+
+//     return msp_v2_encode(MSP2_SENSOR_OPTIC_FLOW, 0, payload, 9, buffer, buffer_cap);
+// }
+
+/* ID: 202; to FC; U8 P, I, D repeated for ROLL, PITCH, YAW, LEVEL, MAG */
+/* pid[] = {rollP, rollI, rollD, pitchP, pitchI, pitchD, ..., magP, magI, magD} */
+int msp_encode_set_pid(const uint8_t pid[3 * MSP_PID_ITEM_COUNT],
     uint8_t *buffer, size_t buffer_cap)
 {
-    
+    if (pid == NULL)        return MSP_ERR_NULL_PTR;
+
+    return msp_v1_encode(MSP_SET_PID, pid, 3 * MSP_PID_ITEM_COUNT, buffer, buffer_cap);
 }
-                        
+
+/* ID: 99; to FC; U8 disable_arming + U8 disable_runaway_takeoff */
+int msp_encode_set_arming_disabled(uint8_t disable_arming,
+    uint8_t disable_runaway_takeoff, uint8_t *buffer, size_t buffer_cap)
+{
+    uint8_t payload[2];
+    payload[0] = disable_arming ? 1 : 0;
+    payload[1] = disable_runaway_takeoff ? 1 : 0;
+    return msp_v1_encode(MSP_SET_ARMING_DISABLED, payload, 2, buffer, buffer_cap);
+}
+
+/* ID: 68; to FC; U8 reboot mode */
+int msp_encode_reboot(msp_reboot_mode_t mode, uint8_t *buffer, size_t buffer_cap)
+{
+    if (mode > MSP_REBOOT_BOOTLOADER_FLASH)     return MSP_ERR_BAD_ARG;
+
+    uint8_t payload[1] = { (uint8_t)mode };
+    return msp_v1_encode(MSP_REBOOT, payload, 1, buffer, buffer_cap);
+}
+
+/* ID: 210; to FC; U8 index (bit 7 set = rate profile) */
+int msp_encode_select_setting(uint8_t index, uint8_t rate_profile,
+    uint8_t *buffer, size_t buffer_cap)
+{
+    if (index > 0x7F)       return MSP_ERR_BAD_ARG;
+
+    uint8_t payload[1] = { (uint8_t)(rate_profile ? (index | 0x80) : index) };
+    return msp_v1_encode(MSP_SELECT_SETTING, payload, 1, buffer, buffer_cap);
+}
+
+/* ID: 239; to FC; S16 pitch + S16 roll */
+int msp_encode_set_acc_trim(int16_t pitch, int16_t roll, uint8_t *buffer,
+    size_t buffer_cap)
+{
+    uint8_t payload[4];
+    uint16_t p = (uint16_t)pitch;         /* same bits as unsigned */
+    uint16_t r = (uint16_t)roll;
+
+    payload[0] = (uint8_t)(p & 0xFF);
+    payload[1] = (uint8_t)(p >> 8);
+    payload[2] = (uint8_t)(r & 0xFF);
+    payload[3] = (uint8_t)(r >> 8);
+    return msp_v1_encode(MSP_SET_ACC_TRIM, payload, 4, buffer, buffer_cap);
+}
+
+/* ID: 11; to FC; up to 16 chars, no terminator */
+int msp_encode_set_name(const char *name, uint8_t *buffer, size_t buffer_cap)
+{
+    if (name == NULL)       return MSP_ERR_NULL_PTR;
+
+    uint8_t len = 0;
+    while (name[len] != '\0'){
+        if (len == MSP_MAX_NAME_LEN)    return MSP_ERR_PAYLOAD_TOO_BIG;
+        len++;
+    }
+    return msp_v1_encode(MSP_SET_NAME, (const uint8_t *)name, len, buffer, buffer_cap);
+}
+
+/* IDs: 205, 206, 250; to FC; no payload */
+int msp_encode_acc_calibration(uint8_t *buffer, size_t buffer_cap)
+{
+    return msp_encode_request(MSP_ACC_CALIBRATION, buffer, buffer_cap);
+}
+
+int msp_encode_mag_calibration(uint8_t *buffer, size_t buffer_cap)
+{
+    return msp_encode_request(MSP_MAG_CALIBRATION, buffer, buffer_cap);
+}
+
+int msp_encode_eeprom_write(uint8_t *buffer, size_t buffer_cap)
+{
+    return msp_encode_request(MSP_EEPROM_WRITE, buffer, buffer_cap);
+}
