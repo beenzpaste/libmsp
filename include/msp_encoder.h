@@ -54,6 +54,7 @@ extern "C" {
 
 /* Buffer size big enough for any frame this library can produce. */
 #define MSP_MAX_FRAME_LEN (MSP_V2_OVERHEAD + MSP_V2_MAX_PAYLOAD)
+#define MSP_MAX_MOTORS         8u
 
 /* ------------------------------------------------------------------------ */
 /* Command IDs                                                              */
@@ -102,6 +103,14 @@ typedef enum {
   MSP_ERR_BUFFER_TOO_SMALL = -2, /* buffer_cap < frame length            */
   MSP_ERR_PAYLOAD_TOO_BIG = -3,  /* payload exceeds version limit     */
   MSP_ERR_BAD_ARG = -4           /* e.g. channel count out of range   */
+
+  /* decoding (FC -> ESP32 replies) */
+    MSP_ERR_BAD_FRAME       = -5,  /* not a '$M>' frame, or cut short   */
+    MSP_ERR_CHECKSUM        = -6,  /* checksum mismatch: corrupted      */
+    MSP_ERR_FC_REJECTED     = -7,  /* FC replied '!': command refused   */
+    MSP_ERR_WRONG_CMD       = -8,  /* frame is for a different command  */
+    MSP_ERR_SHORT_PAYLOAD   = -9   /* payload too short for this msg    */
+
 } msp_err_t;
 
 /* ------------------------------------------------------------------------ */
@@ -183,6 +192,8 @@ int msp_encode_rangefinder(uint8_t quality, int32_t distance_mm, uint8_t *buffer
 int msp_encode_optic_flow(uint8_t quality, int32_t motion_x, int32_t motion_y,
                           uint8_t *buffer, size_t buffer_cap);
 
+
+                          
 #ifdef __cplusplus
 }
 #endif

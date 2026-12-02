@@ -139,7 +139,6 @@ int msp_encode_request(msp_cmd_v1_t cmd, uint8_t *buffer, size_t buffer_cap)
 }
 
 /* ID: 200; to FC; 1 field; 8 rc chan */
-/* payload placement repeated × channelCount (runtime count)*/
 int msp_encode_set_raw_rc(const uint16_t *channels, uint8_t n_channels,
     uint8_t *buffer, size_t buffer_cap)
 {
@@ -155,4 +154,45 @@ int msp_encode_set_raw_rc(const uint16_t *channels, uint8_t n_channels,
     }
     return msp_v1_encode(MSP_SET_RAW_RC, payload, 2*n_channels, buffer, buffer_cap);
 }
+
+/* ID: 214; to FC; 1 field; propBalance */
+/* each motor value is U16; unused motors = 0 */
+/* there are 8 max motors (MSP_MAX_MOTORS == 8) */
+int msp_encode_set_motor(const uint16_t motors[8], uint8_t *buffer,
+    size_t buffer_cap)
+{
+
+    if (motors == NULL)     return MSP_ERR_NULL_PTR;
+
+    /* place only defined motors into array */
+    uint8_t payload[2 * MSP_MAX_MOTORS];
+    for(uint8_t i = 0; i < MSP_MAX_MOTORS; i++){
+        payload[2 * i] = (uint8_t)(motors[i] & 0xFF);
+        payload[2 * i+1] = (uint8_t)(motors[i] >> 8);
+    }
+
+    return msp_v2_encode(MSP_SET_MOTOR, 0, payload, 2 * MSP_MAX_MOTORS, buffer, buffer_cap);
+}
                           
+/* ID: 0x1F01; to FC; 2 fields; U8 quality + I32 distance (mm) */
+int msp_encode_rangefinder(uint8_t quality, int32_t distance_mm,
+    uint8_t *buffer, size_t buffer_cap)
+{
+    uint8_t payload[5];
+    uint32_t d = (uint32_t)distance_mm;   /* shift as unsigned: same bits, safe to shift */
+
+    payload[0] = quality;
+    payload[1] = (uint8_t)(d & 0xFF);     /* byte 0 (lowest) */
+    payload[2] = (uint8_t)(d >> 8);       /* byte 1 */
+    payload[3] = (uint8_t)(d >> 16);      /* byte 2 */
+    payload[4] = (uint8_t)(d >> 24);      /* byte 3 (highest) */
+
+    return msp_v2_encode(MSP2_SENSOR_RANGEFINDER, 0, payload, 5, buffer, buffer_cap);
+}
+
+int msp_encode_optic_flow(uint8_t quality, int32_t motion_x, int32_t motion_y,
+    uint8_t *buffer, size_t buffer_cap)
+{
+    
+}
+                        
