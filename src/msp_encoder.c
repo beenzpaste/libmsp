@@ -16,13 +16,8 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include <math.h>
-#include <ctype.h>
-#include <msp_encoder.h>
+#include "msp_encoder.h"
 
-#ifdef __cplusplus
-    extern "C" {
-#endif
 
 /* ------------------------------------------------------------------------ */
 /* Layer 1: checksums                                                       */
@@ -32,7 +27,7 @@ uint8_t msp_v1_checksum(uint8_t size, uint8_t cmd, const uint8_t *payload)
 {
     uint8_t checksum = size ^ cmd;
 
-    for (uinti_t i = 1; i < size; i++){
+    for (uinti_8 i = 0; i < size; i++){
         checksum ^= payload[i];
     }
 
@@ -63,6 +58,7 @@ uint8_t msp_crc8_dvb_s2(uint8_t crc, uint8_t byte)
 /* ------------------------------------------------------------------------ */
 
 /* building a general MSP v1 frame with direction '<' */
+/* returns length of frame */
 int msp_v1_encode(uint8_t cmd, const uint8_t *payload, uint8_t payload_len,
     uint8_t *out, size_t out_cap)
 {
@@ -88,6 +84,55 @@ int msp_v1_encode(uint8_t cmd, const uint8_t *payload, uint8_t payload_len,
 
 }
 
+/* building a general MSP v2 frame with direction '<' */
+/* returns length of frame */
+int msp_v2_encode(uint16_t cmd, uint8_t flag, const uint8_t *payload,
+    uint16_t payload_len, uint8_t *out, size_t out_cap)
+{
+
+    size_t frame_len = MSP_V2_OVERHEAD + payload_len;   /* 9 + payload */
+
+    /* error checks */
+    if (out == NULL)                            return MSP_ERR_NULL_PTR;
+    if (payload == NULL && payload_len > 0)     return MSP_ERR_NULL_PTR;
+    if (payload_len > MSP_V2_MAX_PAYLOAD)       return MSP_ERR_PAYLOAD_TOO_BIG;
+    if (out_cap < frame_len)                return MSP_ERR_BUFFER_TOO_SMALL;
+
+
+    out[0] = MSP_PREAMBLE;
+    out[1] = MSP_V2_MARKER;
+    out[2] = MSP_DIR_TO_FC;
+    out[3] = flag;
+    out[4] = (uint8_t)(cmd & 0xFF);
+    out[5] = (uint8_t)(cmd >> 8);
+    out[6] = (uint8_t)(payload_len & 0xFF);
+    out[7] = (uint8_t)(payload_len >> 8);
+    for(uint16_t i = 0; i < payload_len; i++){
+        out[8+i] = payload[i];
+    }
+
+    /* perform crc for error detection */
+    uint8_t crc = 0;
+    for(uint16_t i = 3; i < frame_len - 1; i++){
+        crc = msp_crc8_dvb_s2(crc, out[i]); /* loop from flag to payload */
+    }
+    
+    out[8+payload_len] = crc;
+
+    return (int)frame_len;
+
+}
+
+
 /* ------------------------------------------------------------------------ */
 /* Layer 3: command-specific encoders                                       */
 /* ------------------------------------------------------------------------ */
+
+/**
+ * Any v1 request with an empty payload (MSP_STATUS, MSP_ATTITUDE, ...).
+ */
+int msp_encode_request(msp_cmd_v1_t cmd, uint8_t *buffer, size_t buffer_cap)
+{
+    return msp_v1_encode(cmd, NULL, 0, 
+        buffer, buffer_cap);
+}

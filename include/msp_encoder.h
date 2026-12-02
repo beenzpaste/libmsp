@@ -147,7 +147,7 @@ int msp_v2_encode(uint16_t cmd, uint8_t flag, const uint8_t *payload,
 /**
  * Any v1 request with an empty payload (MSP_STATUS, MSP_ATTITUDE, ...).
  */
-int msp_encode_request(msp_cmd_v1_t cmd, uint8_t *out, size_t out_cap);
+int msp_encode_request(msp_cmd_v1_t cmd, uint8_t *buffer, size_t buffer_cap);
 
 /**
  * MSP_SET_RAW_RC: n_channels x uint16 (typically 1000..2000 us).
@@ -158,14 +158,14 @@ int msp_encode_request(msp_cmd_v1_t cmd, uint8_t *out, size_t out_cap);
  *   -> 24 4D 3C 08 C8 DC 05 DC 05 E8 03 DC 05 F2   (returns 14)
  */
 int msp_encode_set_raw_rc(const uint16_t *channels, uint8_t n_channels,
-                          uint8_t *out, size_t out_cap);
+                          uint8_t *buffer, size_t buffer_cap);
 
 /**
  * MSP_SET_MOTOR: 8 x uint16 motor values (unused motors = 0).
  * BENCH TESTING ONLY - PROPS OFF.
  */
-int msp_encode_set_motor(const uint16_t motors[8], uint8_t *out,
-                         size_t out_cap);
+int msp_encode_set_motor(const uint16_t motors[8], uint8_t *buffer,
+                         size_t buffer_cap);
 
 /**
  * MSP2_SENSOR_RANGEFINDER: uint8 quality (0..255) + int32 distance in mm.
@@ -173,14 +173,14 @@ int msp_encode_set_motor(const uint16_t motors[8], uint8_t *out,
  * Test vector: quality 255, distance 850 mm
  *   -> 24 58 3C 00 01 1F 05 00 FF 52 03 00 00 23   (returns 14)
  */
-int msp_encode_rangefinder(uint8_t quality, int32_t distance_mm, uint8_t *out,
-                           size_t out_cap);
+int msp_encode_rangefinder(uint8_t quality, int32_t distance_mm, uint8_t *buffer,
+                           size_t buffer_cap);
 
 /**
  * MSP2_SENSOR_OPTIC_FLOW: uint8 quality + int32 motion_x + int32 motion_y.
  */
 int msp_encode_optic_flow(uint8_t quality, int32_t motion_x, int32_t motion_y,
-                          uint8_t *out, size_t out_cap);
+                          uint8_t *buffer, size_t buffer_cap);
 
 #ifdef __cplusplus
 }
