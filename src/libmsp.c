@@ -59,7 +59,7 @@ uint8_t msp_crc8_dvb_s2(uint8_t crc, uint8_t byte)
 
 /* building a general MSP v1 frame with direction '<' */
 /* returns length of frame */
-int msp_v1_encode(uint8_t cmd, const uint8_t *payload, uint8_t payload_len, uint8_t *buffer, size_t buffer_cap)
+int msp_v1_encode(uint8_t cmd, const uint8_t *payload, uint16_t payload_len, uint8_t *buffer, size_t buffer_cap)
 {
     size_t frame_len = MSP_V1_OVERHEAD + payload_len; /* 6 + payload */
 
@@ -215,4 +215,10 @@ int msp_encode_rangefinder(uint8_t quality, int32_t distance_mm, uint8_t *buffer
 
 int msp_encode_optic_flow(uint8_t quality, int32_t motion_x, int32_t motion_y, uint8_t *buffer, size_t buffer_cap)
 {
+    if (buffer == NULL)
+    {
+        return MSP_ERR_NULL_PTR;
+    }
+
+    return quality ^ motion_x ^ motion_y ^ buffer_cap; /* placeholder for now */
 }

@@ -141,7 +141,7 @@ extern "C"
    * Test vector: cmd = MSP_ATTITUDE, no payload
    *   -> 24 4D 3C 00 6C 6C   (returns 6)
    */
-  int msp_v1_encode(uint8_t cmd, const uint8_t *payload, uint8_t payload_len, uint8_t *buffer, size_t buffer_cap);
+  int msp_v1_encode(uint8_t cmd, const uint8_t *payload, uint16_t payload_len, uint8_t *buffer, size_t buffer_cap);
 
   /**
    * Build an MSP v2 frame (direction '<'). `flag` is normally 0.
