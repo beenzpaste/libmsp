@@ -1,10 +1,6 @@
 /**
  * @file    test_msp_1.c
  * @brief   Tests for msp_encoder.c, using the test vectors from msp_encoder.h.
- *
- * run the following terminal commands:
- gcc -Wall -Wextra -Iinclude -o build/test_msp_1 src/msp_encoder.c tests/test_msp_1.c
-./build/test_msp_1
  */
 
 #include <stdio.h>

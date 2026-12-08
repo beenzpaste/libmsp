@@ -2,20 +2,18 @@
  * @file    libmsp.c
  * @brief   MSP (MultiWii Serial Protocol) frame encoder, v1 and v2.
  *
- * Builds MSP frames for the link ESP32-S3 (sender) -> STM32H743 flight
- * controller (receiver). The library has no hardware code: you pass values
- * in and get bytes out. You then send those bytes over UART yourself.
+ * Builds MSP frames for the link between flight controller and coprocessor.
+ * The library has no hardware code: you pass values in and get bytes out.
+ * You then send those bytes over UART yourself.
  *
  * Every encode function:
  *   - writes the full frame into `buffer` (a buffer you own),
- *   - returns the number of bytes written (>= 0) on success,
+ *   - returns the number of bytes written (> 0) on success,
  *   - returns a negative msp_err_t on failure.
  *
  * Byte order: all multi-byte payload fields are little-endian.
  */
 
-#include <stddef.h>
-#include <stdint.h>
 #include "libmsp.h"
 
 /* ------------------------------------------------------------------------ */
@@ -45,7 +43,7 @@ uint8_t msp_crc8_dvb_s2(uint8_t crc, uint8_t byte)
     { /* process "byte" bit by bit */
         if (crc & 0x80)
         { /*  check if top bit is 1? */
-            crc = (uint8_t)((crc << 1) ^ 0xD5);
+            crc = (uint8_t)((crc << 1) ^ MSP_V2_CRC_POLY);
         }
         else
         { /* top bit is 0 */
@@ -63,20 +61,29 @@ uint8_t msp_crc8_dvb_s2(uint8_t crc, uint8_t byte)
 /* returns length of frame */
 int msp_v1_encode(uint8_t cmd, const uint8_t *payload, uint8_t payload_len, uint8_t *buffer, size_t buffer_cap)
 {
-
     size_t frame_len = MSP_V1_OVERHEAD + payload_len; /* 6 + payload */
 
     /* check for errors */
     if (buffer == NULL)
+    {
         return MSP_ERR_NULL_PTR;
+    }
     if (payload == NULL && payload_len > 0)
+    {
         return MSP_ERR_NULL_PTR;
+    }
     if (buffer_cap < frame_len)
+    {
         return MSP_ERR_BUFFER_TOO_SMALL;
+    }
+    if (payload_len > MSP_V1_MAX_PAYLOAD)
+    {
+        return MSP_ERR_PAYLOAD_TOO_BIG;
+    }
 
-    buffer[0] = 0x24; /* Header - '$' */
-    buffer[1] = 0x4D; /* Header - 'M' */
-    buffer[2] = 0x3C; /* '<' direction */
+    buffer[0] = MSP_PREAMBLE;  /* Header - '$' */
+    buffer[1] = MSP_V1_MARKER; /* Header - 'M' */
+    buffer[2] = MSP_DIR_TO_FC; /* '<' direction */
     buffer[3] = payload_len;
     buffer[4] = cmd;
     for (uint8_t i = 0; i < payload_len; i++)
@@ -97,13 +104,21 @@ int msp_v2_encode(uint16_t cmd, uint8_t flag, const uint8_t *payload, uint16_t p
 
     /* error checks */
     if (buffer == NULL)
+    {
         return MSP_ERR_NULL_PTR;
+    }
     if (payload == NULL && payload_len > 0)
+    {
         return MSP_ERR_NULL_PTR;
+    }
     if (payload_len > MSP_V2_MAX_PAYLOAD)
+    {
         return MSP_ERR_PAYLOAD_TOO_BIG;
+    }
     if (buffer_cap < frame_len)
+    {
         return MSP_ERR_BUFFER_TOO_SMALL;
+    }
 
     buffer[0] = MSP_PREAMBLE;
     buffer[1] = MSP_V2_MARKER;
@@ -145,13 +160,13 @@ int msp_encode_request(msp_cmd_v1_t cmd, uint8_t *buffer, size_t buffer_cap)
 }
 
 /* ID: 200; to FC; 1 field; 8 rc chan */
-int msp_encode_set_raw_rc(const uint16_t *channels, uint8_t n_channels,
-                          uint8_t *buffer, size_t buffer_cap)
+int msp_encode_set_raw_rc(const uint16_t *channels, uint8_t n_channels, uint8_t *buffer, size_t buffer_cap)
 {
-
-    /* check for channel size */
+    /* check for channel count */
     if (channels == NULL || n_channels < 1 || n_channels > MSP_MAX_RC_CHANNELS)
+    {
         return MSP_ERR_BAD_ARG;
+    }
 
     uint8_t payload[2 * MSP_MAX_RC_CHANNELS]; /* twice the size of max channel size */
     for (uint16_t i = 0; i < n_channels; i++)
@@ -169,7 +184,9 @@ int msp_encode_set_motor(const uint16_t motors[8], uint8_t *buffer, size_t buffe
 {
 
     if (motors == NULL)
+    {
         return MSP_ERR_NULL_PTR;
+    }
 
     /* place only defined motors into array */
     uint8_t payload[2 * MSP_MAX_MOTORS];
