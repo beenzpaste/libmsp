@@ -9,7 +9,7 @@
 
 #include <stdio.h>
 #include <string.h>
-#include "msp_encoder.h"
+#include "libmsp.h"
 
 static int passed = 0;
 static int failed = 0;
@@ -17,10 +17,13 @@ static int failed = 0;
 /* Check a single number. */
 static void check_value(const char *name, int got, int expected)
 {
-    if (got == expected) {
+    if (got == expected)
+    {
         printf("PASS  %s\n", name);
         passed++;
-    } else {
+    }
+    else
+    {
         printf("FAIL  %s: got %d (0x%02X), expected %d (0x%02X)\n",
                name, got, got & 0xFF, expected, expected & 0xFF);
         failed++;
@@ -30,7 +33,8 @@ static void check_value(const char *name, int got, int expected)
 /* Print bytes as hex, e.g. "24 4D 3C". */
 static void print_bytes(const uint8_t *bytes, int len)
 {
-    for (int i = 0; i < len; i++) {
+    for (int i = 0; i < len; i++)
+    {
         printf(" %02X", bytes[i]);
     }
     printf("\n");
@@ -40,10 +44,13 @@ static void print_bytes(const uint8_t *bytes, int len)
 static void check_frame(const char *name, int ret, const uint8_t *out,
                         const uint8_t *expected, int expected_len)
 {
-    if (ret == expected_len && memcmp(out, expected, expected_len) == 0) {
+    if (ret == expected_len && memcmp(out, expected, expected_len) == 0)
+    {
         printf("PASS  %s\n", name);
         passed++;
-    } else {
+    }
+    else
+    {
         printf("FAIL  %s: returned %d, expected %d\n", name, ret, expected_len);
         printf("        got:     ");
         print_bytes(out, ret > 0 ? ret : 0);
@@ -74,7 +81,8 @@ int main(void)
     /* Feed flag, cmd lo, cmd hi, len lo, len hi for MSP_ATTITUDE */
     uint8_t crc_bytes[] = {0x00, 0x6C, 0x00, 0x00, 0x00};
     uint8_t crc = 0;
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < 5; i++)
+    {
         crc = msp_crc8_dvb_s2(crc, crc_bytes[i]);
     }
     check_value("crc8, MSP_ATTITUDE header bytes", crc, 0xD8);
