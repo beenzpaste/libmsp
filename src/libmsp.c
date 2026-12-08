@@ -155,8 +155,7 @@ int msp_v2_encode(uint16_t cmd, uint8_t flag, const uint8_t *payload, uint16_t p
 int msp_encode_request(msp_cmd_v1_t cmd, uint8_t *buffer, size_t buffer_cap)
 {
 
-    return msp_v1_encode(cmd, NULL, 0,
-                         buffer, buffer_cap);
+    return msp_v1_encode(cmd, NULL, 0, buffer, buffer_cap);
 }
 
 /* ID: 200; to FC; 1 field; 8 rc chan */
